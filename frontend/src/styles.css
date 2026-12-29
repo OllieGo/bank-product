@@ -1,0 +1,464 @@
+:root {
+  --brand: #409eff;
+  --brand-hover: #66b1ff;
+  --text-1: #1f2329;
+  --text-2: #4e5969;
+  --text-3: #86909c;
+  --text-4: #c9cdd4;
+  --bg: #f5f6f8;
+  --surface: #fff;
+  --border: #e5e6eb;
+  --border-light: #f0f1f3;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --font-xs: 12px;
+  --font-sm: 13px;
+  --font-base: 14px;
+  --font-lg: 16px;
+  --font-xl: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  font-family: "Microsoft YaHei", "PingFang SC", -apple-system, Arial, sans-serif;
+  color: var(--text-1);
+  font-size: var(--font-base);
+}
+
+/* ---------- 外壳 ---------- */
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  height: 64px;
+  padding: 0 var(--space-6);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-main {
+  padding: 0;
+  background: var(--bg);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-1);
+}
+
+.brand-sub {
+  margin-left: 0;
+  font-size: var(--font-xs);
+  line-height: 1.3;
+  color: var(--text-3);
+}
+
+.nav {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-6);
+  flex: 1;
+  height: 64px;
+  min-width: 0;
+}
+
+.nav-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 2px;
+  font-size: var(--font-base);
+  color: var(--text-3);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.nav-tab:hover {
+  color: var(--text-2);
+}
+
+.nav-tab.is-active {
+  color: var(--text-1);
+  font-weight: 600;
+  border-bottom-color: var(--brand);
+}
+
+/* ---------- 页面骨架 ---------- */
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.page-head-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--font-xl);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.page-head-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-shrink: 0;
+  font-size: var(--font-xs);
+  color: var(--text-3);
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  box-shadow: var(--shadow-1);
+}
+
+.page-footer {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  font-size: var(--font-xs);
+  line-height: 1.9;
+  color: var(--text-3);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.toolbar-title {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.table-note {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+}
+
+/* ---------- 筛选区 ---------- */
+.filter-form .filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 2px;
+  align-items: center;
+}
+
+.filter-form .el-form-item {
+  margin-bottom: 10px;
+  margin-right: 0;
+}
+
+.filter-form .el-form-item__content {
+  min-width: 0;
+}
+
+.filter-form .el-select,
+.filter-form .el-input {
+  width: 100%;
+}
+
+.filter-form .filter-actions {
+  grid-column: span 2;
+}
+
+.filter-form .filter-actions .el-form-item__content {
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.filter-form .filter-more {
+  font-size: var(--font-sm);
+  color: var(--brand);
+}
+
+@media (max-width: 1200px) {
+  .filter-form .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-form .filter-actions {
+    grid-column: span 2;
+  }
+}
+
+/* ---------- 产品表格 ---------- */
+.product-table .el-table__row > td.el-table__cell {
+  height: 76px;
+  padding: 6px 0;
+  vertical-align: middle;
+}
+
+.product-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.product-link:hover .product-name {
+  color: var(--brand);
+}
+
+.product-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 20px;
+  max-height: 40px;
+  text-align: left;
+}
+
+.product-code {
+  font-size: var(--font-xs);
+  line-height: 18px;
+  color: var(--text-3);
+}
+
+.product-table .cell-tip {
+  line-height: 16px;
+  margin-top: 2px;
+}
+
+.metric-strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+/* ---------- 详情页两栏 ---------- */
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.detail-aside {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-6);
+}
+
+.kv-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.kv-label {
+  flex: 0 0 auto;
+  min-width: 64px;
+  font-size: var(--font-sm);
+  color: var(--text-3);
+}
+
+.kv-value {
+  min-width: 0;
+  font-size: var(--font-base);
+  color: var(--text-1);
+  word-break: break-all;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--border-light);
+}
+
+.summary-item:first-child {
+  padding-top: 0;
+}
+
+.summary-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.summary-label {
+  flex-shrink: 0;
+  font-size: var(--font-sm);
+  color: var(--text-3);
+}
+
+.summary-value {
+  min-width: 0;
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--text-1);
+  text-align: right;
+  word-break: break-all;
+}
+
+@media (max-width: 1200px) {
+  .detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-aside {
+    position: static;
+    top: auto;
+  }
+}
+
+/* ---------- 通用小组件 ---------- */
+.undisclosed {
+  color: var(--text-4);
+}
+
+.cell-tip {
+  font-size: var(--font-xs);
+  color: var(--text-3);
+}
+
+.source-link {
+  color: var(--brand);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.source-link:hover {
+  text-decoration: underline;
+}
+
+.error-text {
+  color: #f56c6c;
+  font-size: var(--font-xs);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.error-tooltip {
+  max-width: 420px;
+}
+
+.error-preview {
+  display: block;
+  font-size: var(--font-xs);
+  line-height: 18px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.json-block {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-xs);
+  line-height: 1.6;
+  max-height: 460px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* ---------- 抽屉表单 ---------- */
+.drawer-form .el-form-item {
+  margin-bottom: 18px;
+}
+
+.drawer-form .el-select,
+.drawer-form .el-input,
+.drawer-form .el-input-number {
+  width: 100%;
+}

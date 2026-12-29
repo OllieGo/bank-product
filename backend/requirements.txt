@@ -1,0 +1,10 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+SQLAlchemy>=2.0.36
+aiomysql>=0.2.0
+PyMySQL>=1.1.1
+cryptography>=43.0
+alembic>=1.14
+pydantic-settings>=2.6
+playwright>=1.49
+APScheduler>=3.11,<4
