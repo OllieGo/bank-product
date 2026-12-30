@@ -15,7 +15,9 @@ async def list_products(
     risk_level: str | None = Query(None, description="风险等级，如 R2"),
     investment_type: str | None = Query(None, description="投资性质，如 固定收益类"),
     term_type: str | None = Query(None, description="期限类型"),
-    status: str | None = Query(None, description="产品状态"),
+    status: str | None = Query(
+        None, description="状态筛选，按当前时间与起止日期推算：待售|存续|已结束"
+    ),
     keyword: str | None = Query(None, description="产品名称/登记编码/产品代码模糊搜索"),
     sort: str = Query(
         "benchmark_mid_desc",

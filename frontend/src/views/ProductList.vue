@@ -142,8 +142,11 @@
         <el-table-column label="发行机构" min-width="170" show-overflow-tooltip>
           <template #default="{ row }"><DataCell :value="row.issuer" /></template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }"><DataCell :value="row.status" /></template>
+        <el-table-column label="起始日期" width="120">
+          <template #default="{ row }"><DataCell :value="row.start_date" /></template>
+        </el-table-column>
+        <el-table-column label="结束日期" width="120">
+          <template #default="{ row }"><DataCell :value="row.end_date" /></template>
         </el-table-column>
         <el-table-column label="期限类型" width="120">
           <template #default="{ row }"><DataCell :value="row.term_type" /></template>
@@ -153,11 +156,6 @@
         </el-table-column>
         <el-table-column label="最后抓取时间" width="160">
           <template #default="{ row }"><DataCell :value="row.last_fetched_at" /></template>
-        </el-table-column>
-        <el-table-column label="来源" width="80" align="center">
-          <template #default="{ row }">
-            <a :href="row.source_url" target="_blank" rel="noreferrer" class="source-link">披露页</a>
-          </template>
         </el-table-column>
         <template #empty>
           <el-empty description="暂无数据">

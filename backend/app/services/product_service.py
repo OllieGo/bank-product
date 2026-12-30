@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
@@ -37,6 +37,28 @@ SORT_OPTIONS: dict[str, tuple[str, str]] = {
     "last_fetched_at_asc": ("last_fetched_at", "asc"),
 }
 DEFAULT_SORT = "benchmark_mid_desc"
+
+# 状态筛选口径：库里的 status 只是抓取时刻的瞬时值（历史产品不做全量刷新，不会更新），
+# 因此列表筛选改为按当前时间与起始/结束日期推算。
+STATUS_PENDING = "待售"
+STATUS_ACTIVE = "存续"
+STATUS_CLOSED = "已结束"
+STATUS_OPTIONS = (STATUS_PENDING, STATUS_ACTIVE, STATUS_CLOSED)
+
+
+def status_condition(status: str, today: date | None = None):
+    """按当前日期与起止日期推算状态的筛选条件；未知状态返回 None。"""
+    day = today or date.today()
+    if status == STATUS_PENDING:
+        return Product.start_date > day
+    if status == STATUS_ACTIVE:
+        return and_(
+            Product.start_date <= day,
+            or_(Product.end_date.is_(None), Product.end_date >= day),
+        )
+    if status == STATUS_CLOSED:
+        return Product.end_date < day
+    return None
 
 
 def notices() -> dict[str, Any]:
@@ -123,7 +145,9 @@ async def list_products(
     if term_type:
         conditions.append(Product.term_type == term_type)
     if status:
-        conditions.append(Product.status == status)
+        condition = status_condition(status)
+        if condition is not None:
+            conditions.append(condition)
     if keyword:
         like = f"%{keyword.strip()}%"
         conditions.append(

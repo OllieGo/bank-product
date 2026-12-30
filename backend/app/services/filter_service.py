@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Issuer, Product
-from app.services.product_service import notices
+from app.services.product_service import STATUS_OPTIONS, notices, status_condition
 
 SORT_LABELS = [
     {"value": "benchmark_mid_desc", "label": "业绩比较基准中值 从高到低（非实际收益）"},
@@ -46,13 +46,25 @@ async def _issuer_options(session: AsyncSession) -> list[dict[str, Any]]:
     return [{"id": issuer_id, "value": name, "count": count} for issuer_id, name, count in rows]
 
 
+async def _status_options(session: AsyncSession) -> list[dict[str, Any]]:
+    """状态筛选项按当前时间与起止日期推算（抓取的 status 仅为瞬时值，历史产品不刷新）。"""
+    options: list[dict[str, Any]] = []
+    for label in STATUS_OPTIONS:
+        condition = status_condition(label)
+        count = (
+            await session.scalar(select(func.count()).select_from(Product).where(condition)) or 0
+        )
+        options.append({"value": label, "count": count})
+    return options
+
+
 async def get_filters(session: AsyncSession) -> dict[str, Any]:
     return {
         "issuers": await _issuer_options(session),
         "risk_levels": await _distinct_counts(session, Product.risk_level),
         "investment_types": await _distinct_counts(session, Product.investment_type),
         "term_types": await _distinct_counts(session, Product.term_type),
-        "statuses": await _distinct_counts(session, Product.status),
+        "statuses": await _status_options(session),
         "sort_options": SORT_LABELS,
         "notices": notices(),
     }
