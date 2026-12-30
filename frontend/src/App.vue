@@ -1,5 +1,7 @@
 <template>
-  <el-container class="app-shell">
+  <router-view v-if="isLoginPage" />
+
+  <el-container v-else class="app-shell">
     <el-header class="app-header">
       <div class="brand">
         <span class="brand-title">银行理财产品查询</span>
@@ -17,6 +19,10 @@
           爬虫任务
         </router-link>
       </nav>
+      <div class="nav-user" v-if="auth.auth_enabled">
+        <span class="nav-user-name">{{ auth.display_name || auth.username }}</span>
+        <el-button link type="primary" @click="handleLogout">退出登录</el-button>
+      </div>
     </el-header>
     <el-main class="app-main">
       <router-view />
@@ -26,8 +32,39 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+
+import { logout } from './api/auth'
+import { auth, resetAuth } from './auth'
 
 const route = useRoute()
+const router = useRouter()
 const activeMenu = computed(() => (route.path.startsWith('/crawl') ? '/crawl' : '/products'))
+const isLoginPage = computed(() => route.name === 'login')
+
+async function handleLogout() {
+  try {
+    await logout()
+  } finally {
+    resetAuth()
+    ElMessage.success('已退出登录')
+    await router.replace('/login')
+  }
+}
 </script>
+
+<style scoped>
+.nav-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  font-size: var(--font-sm);
+  color: var(--text-2);
+}
+
+.nav-user-name {
+  color: var(--text-2);
+}
+</style>

@@ -3,19 +3,22 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
-from app.api.routes import crawl, health, meta, products
+from app.api.routes import auth, crawl, health, meta, products
+from app.core.auth import PROTECTED_DOC_PATHS, current_user, require_auth, session_secret
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import get_logger, setup_logging
-from app.db.session import engine
+from app.db.session import AsyncSessionLocal, engine
 from app.scheduler.jobs import start_scheduler
+from app.services import user_service
 from app.services.crawl_service import CrawlWorker, mark_interrupted_tasks
 
 setup_logging()
@@ -28,6 +31,8 @@ FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await mark_interrupted_tasks()
+    async with AsyncSessionLocal() as session:
+        await user_service.ensure_bootstrap_admin(session)
     worker = CrawlWorker()
     await worker.start()
     app.state.crawl_worker = worker
@@ -61,6 +66,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# 顺序说明：后添加的中间件更靠外层。SessionMiddleware 必须晚于下面的文档守卫，
+# 否则守卫读取 request.session 时 Cookie 尚未解析。
+@app.middleware("http")
+async def guard_docs(request: Request, call_next):
+    """接口文档同样要求登录，避免未登录访问 /docs、/openapi.json。"""
+    if settings.auth_enabled and request.url.path in PROTECTED_DOC_PATHS:
+        if not current_user(request):
+            return JSONResponse(
+                status_code=401,
+                content={"code": "UNAUTHORIZED", "message": "未登录或登录已过期", "detail": None},
+            )
+    return await call_next(request)
+
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=session_secret(),
+    session_cookie="bank_product_session",
+    max_age=settings.auth_session_max_age_hours * 3600,
+    same_site="lax",
+    https_only=settings.auth_cookie_secure,
+)
+
 
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
@@ -78,9 +106,12 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     )
 
 
-app.include_router(products.router, prefix=API_PREFIX)
-app.include_router(crawl.router, prefix=API_PREFIX)
-app.include_router(meta.router, prefix=API_PREFIX)
+auth_guard = [Depends(require_auth)]
+
+app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(products.router, prefix=API_PREFIX, dependencies=auth_guard)
+app.include_router(crawl.router, prefix=API_PREFIX, dependencies=auth_guard)
+app.include_router(meta.router, prefix=API_PREFIX, dependencies=auth_guard)
 app.include_router(health.router, prefix=API_PREFIX)
 
 

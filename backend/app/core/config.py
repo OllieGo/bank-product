@@ -43,6 +43,19 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # 应用内登录（内网私用）：开启后除登录接口与健康检查外全部需要登录
+    auth_enabled: bool = True
+    # 是否开放自助注册（内网站点默认开放；关掉后只能由 scripts/manage_user.py 创建账号）
+    auth_allow_register: bool = True
+    # 仅用于 app_user 表为空时初始化首个管理员，后续账号维护用 scripts/manage_user.py
+    auth_username: str = "admin"
+    auth_password: str = "admin"
+    # 会话签名密钥：留空则每次启动随机生成（重启后需重新登录），内网部署建议在 .env 固定
+    auth_session_secret: str = ""
+    auth_session_max_age_hours: int = 12
+    # 会话 Cookie 是否只走 HTTPS；内网 http 访问需保持 False
+    auth_cookie_secure: bool = False
+
     # 定时任务（默认关闭）：每间隔小时数入队一个 SWEEP，每轮只轮询 N 家机构、每家最多 M 个产品（降频）
     enable_scheduler: bool = False
     scheduler_interval_hours: int = 12

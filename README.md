@@ -16,7 +16,8 @@
 
 - **爬虫**：按发行机构抓列表页 → 按登记编码抓详情页 → 入库；支持单机构全量/增量、多机构轮询（SWEEP）、抓前校验机构名称、原始快照留存。
 - **数据**：产品级信息（名称/登记编码/产品代码/发行机构/风险等级/投资性质/运作模式/期限类型/状态/起止日期）+ 份额级业绩比较基准（原文/上下限/中值/测算依据）。
-- **网站**：`/products` 列表（筛选 + 排序 + 分页）、`/products/{prodRegCode}` 详情、`/crawl` 任务管理与日志。
+- **网站**：`/login` 登录 / 注册、`/products` 列表（筛选 + 排序 + 分页）、`/products/{prodRegCode}` 详情、`/crawl` 任务管理与日志。
+- **访问控制**：账号存 `app_user` 表（密码 scrypt 哈希），登录页可自助注册；未登录只能看到登录页，`/api/*` 返回 `401`。
 - **不包含（V2）**：实际净值、年化收益、最大回撤。需要时另建 `product_metric` 表并明确数据来源与频率，本期不编造。
 
 ## 2. 技术栈
@@ -32,34 +33,39 @@
 ```
 bank-product/
 ├─ README.md
-├─ .env.example                     # 环境变量样例（真实 .env 放在 backend/，不入仓）
+├─ .env.example                     # 环境变量样例（真实 .env 放在仓库根或 backend/，不入仓）
+├─ docker-compose.yml               # 内网自托管：mysql + backend（前端产物由后端托管）
 ├─ scripts/init_db.sql              # 全新建库脚本（含 issuer 表与索引）
 ├─ backend/
+│  ├─ Dockerfile                    # 基于 Playwright 镜像（自带 Chromium），多阶段构建前端
+│  ├─ deploy/entrypoint.sh          # 等库 → alembic 迁移 → 机构种子 → 启动 uvicorn
 │  ├─ requirements.txt
-│  ├─ alembic.ini / alembic/        # 迁移：0001_init → 0002_issuer → 0003_issuer_verify
+│  ├─ alembic.ini / alembic/        # 迁移：0001_init → 0002_issuer → 0003_issuer_verify → 0004_snapshot_task
 │  ├─ scripts/inspect_page.py       # 只读的页面结构校准工具
+│  ├─ scripts/seed_issuers.py       # 空库写入默认发行机构（调度对象）
+│  ├─ scripts/manage_user.py        # 登录账号维护：list/add/reset-password/disable/enable
 │  ├─ tests/test_parser.py          # 解析器用例（无需 pytest）
 │  └─ app/
-│     ├─ main.py                    # FastAPI 装配、异常、CORS、前端静态托管
-│     ├─ core/                      # 配置、日志、异常、限速器、合规文案
+│     ├─ main.py                    # FastAPI 装配、异常、CORS、会话、鉴权、前端静态托管
+│     ├─ core/                      # 配置、日志、异常、限速器、合规文案、登录鉴权
 │     ├─ db/                        # 异步引擎与会话
-│     ├─ models/                    # issuer / product / product_share / crawl_task / crawl_snapshot
+│     ├─ models/                    # issuer / product / product_share / crawl_task / crawl_snapshot / app_user
 │     ├─ schemas/                   # 请求模型
-│     ├─ api/routes/                # products / crawl / meta / health
+│     ├─ api/routes/                # auth / products / crawl / meta / health
 │     ├─ services/                  # 查询、筛选项、任务队列与调度
 │     ├─ crawler/                   # 浏览器会话、列表页、详情页、解析、入库、任务编排
 │     └─ scheduler/jobs.py          # 定时多机构轮询（默认关闭）
 └─ frontend/
    ├─ vite.config.js                # dev 代理 /api → 127.0.0.1:8000
    └─ src/
-      ├─ views/                     # ProductList / ProductDetail / CrawlTasks
+      ├─ views/                     # Login / ProductList / ProductDetail / CrawlTasks
       ├─ components/                # DataCell（未披露）、DisclaimerBar（页脚合规提示）
-      └─ api/                       # axios 封装
+      └─ api/                       # axios 封装（401 统一跳登录）
 ```
 
 ## 4. 数据库
 
-5 张表（MySQL 8，`utf8mb4`）：
+6 张表（MySQL 8，`utf8mb4`）：
 
 | 表 | 说明 | 关键点 |
 | --- | --- | --- |
@@ -68,6 +74,7 @@ bank-product/
 | `product_share` | 份额级业绩比较基准 | 唯一键 `(product_reg_code, share_code)`；`benchmark_text` 原文 + `benchmark_low/high/mid` 数值；索引 `benchmark_mid` |
 | `crawl_task` | 抓取任务 | `PENDING/RUNNING/SUCCESS/PARTIAL/FAILED` + `started_at`、`finished_at`、`total/success/fail_count`、`error_msg` |
 | `crawl_snapshot` | 原始快照 | 每次抓取的页面结构 JSON（表格/键值/文本块/正文）；`task_id` 记录由哪个任务产生，便于按任务回溯 |
+| `app_user` | 登录账号 | `username` 唯一；`password_hash` 存 scrypt 哈希（不存明文）；`is_active` 停用后不可登录；`last_login_at` 记录最近登录 |
 
 初始化二选一：
 
@@ -116,15 +123,22 @@ python -m venv .venv
 | `SNAPSHOT_DIR` / `SAVE_HTML` | 快照目录；是否额外落盘原始 HTML（默认关）。命中拦截的现场截图固定存到 `SNAPSHOT_DIR/blocked/` |
 | `LOG_LEVEL` / `LOG_FILE` | 日志级别与滚动日志路径 |
 | `CORS_ORIGINS` | 允许的前端来源（dev server） |
-| `ENABLE_SCHEDULER` / `SCHEDULER_INTERVAL_HOURS` / `SCHEDULER_ISSUERS_PER_TICK` / `SCHEDULER_MAX_PRODUCTS` | 定时多机构轮询（默认关闭）。开启后每隔 N 小时入队 1 个 `SWEEP`，每轮只抓 M 家机构、每家最多 K 个产品详情（默认 1 家 / 5 个，降频） |
+| `AUTH_ENABLED` | 应用内登录开关（内网私用）；开启后除登录/注册接口与健康检查外全部需要登录 |
+| `AUTH_ALLOW_REGISTER` | 是否开放登录页自助注册（默认 `true`；关掉后只能用 `scripts/manage_user.py` 建号） |
+| `AUTH_USERNAME` / `AUTH_PASSWORD` | **仅兜底用**：`app_user` 表为空时启动会自动创建该管理员（密码需 ≥6 位）；日常注册/登录不依赖这两个变量 |
+| `AUTH_SESSION_SECRET` / `AUTH_SESSION_MAX_AGE_HOURS` / `AUTH_COOKIE_SECURE` | 会话签名密钥（留空则每次启动随机生成）、会话有效期（小时）、Cookie 是否仅 HTTPS |
+| `ENABLE_SCHEDULER` / `SCHEDULER_INTERVAL_HOURS` / `SCHEDULER_ISSUERS_PER_TICK` / `SCHEDULER_MAX_PRODUCTS` | 定时多机构轮询（默认关闭）。开启后每隔 N 小时入队 1 个 `SWEEP`，每轮只抓 M 家机构、每家最多 K 个产品详情（默认 1 家 / 8 个，降频） |
+| `SCHEDULER_HOURS` | 非空时只在指定整点触发（如 `2,14` = 2:05、14:05），优先于 `SCHEDULER_INTERVAL_HOURS` |
 
 ### 5.3 启动
+
+启动不涉及任何账号密码参数，账号在站点登录页注册/登录。
 
 ```powershell
 # 后端（API + 前端托管，单端口）
 cd backend
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-# 健康检查 /api/health，接口文档 /docs
+# 健康检查 /api/health，接口文档 /docs（需登录后访问）
 
 # 前端（开发模式，热更新）
 cd frontend
@@ -134,6 +148,49 @@ npm run dev        # http://127.0.0.1:5173，/api 已代理到 8000
 # 前端（生产构建，由后端托管）
 npm run build      # 产物落在 frontend/dist，之后只需跑后端即可
 ```
+
+首次使用：浏览器打开站点 → 自动跳转 `/login` → 切到「注册」创建账号 → 回到「登录」用刚注册的账号登录。
+
+账号说明：
+
+- 账号存放在 `app_user` 表，密码只存 scrypt 哈希，`AUTH_ENABLED=false` 可整体关掉登录（仅限本机调试）。
+- 自助注册受 `AUTH_ALLOW_REGISTER` 控制；设为 `false` 后只能在服务器上用脚本创建账号：
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe scripts\manage_user.py list
+.\.venv\Scripts\python.exe scripts\manage_user.py add <用户名> <密码> [展示名]
+.\.venv\Scripts\python.exe scripts\manage_user.py reset-password <用户名> <新密码>
+.\.venv\Scripts\python.exe scripts\manage_user.py disable|enable <用户名>
+```
+
+- 若 `app_user` 表为空，启动时还会用 `AUTH_USERNAME` / `AUTH_PASSWORD` 兜底创建一个管理员，便于自动化部署后先登录；正常注册流程下这两个变量无需关心。
+
+### 5.4 内网自托管（Docker Compose）
+
+单机常驻部署：MySQL + FastAPI + Playwright 抓取在同一个 Compose 里，前端产物由后端托管，只开一个端口。
+
+```powershell
+# 1) 准备配置（同目录 .env 会被 compose 读取）
+Copy-Item .env.example .env
+# 必改：MYSQL_ROOT_PASSWORD、AUTH_SESSION_SECRET
+# 内网其他机器要访问就把 BIND_HOST 改成 0.0.0.0（或本机内网 IP）
+
+# 2) 构建并启动（首次会拉取带 Chromium 的 Playwright 镜像，体积较大）
+docker compose up -d --build
+docker compose logs -f backend     # 观察迁移、机构种子与启动日志
+
+# 3) 访问 http://<内网IP>:8000 → 注册账号 → 登录，即可查看列表/触发抓取
+```
+
+容器启动顺序由 [entrypoint.sh](backend/deploy/entrypoint.sh) 固定：等库就绪 → `alembic upgrade head` → `seed_issuers.py` 写入默认机构（空库必需）→ 启动 uvicorn。
+
+要点：
+
+- **只跑一个副本**：抓取队列与调度器都在进程内，多副本会重复抓取。
+- **挂卷**：`backend/data`（快照）与 `backend/logs` 落在宿主机，重建容器不丢。
+- **首次数据**：空库启动后由调度器按 `SCHEDULER_HOURS`（默认 2:05 / 14:05）低频慢慢抓；也可以在「爬虫任务」页手动触发 `FULL`/`SWEEP`。
+- 想用域名访问：可在前面加 Caddy/nginx 反代到 `8000`，并把 `AUTH_COOKIE_SECURE=true`（配 HTTPS）和 `CORS_ORIGINS` 改成对应地址。
 
 ## 6. 爬虫使用
 
@@ -179,13 +236,20 @@ $p = @{ task_type='SWEEP'; filters=@{ risk_level='R2'; max_issuers=2; max_pages=
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| POST | `/api/auth/register` | `{username,password,display_name?}` 自助注册 → `201`；用户名重复 `409`，未开放注册 `403` |
+| POST | `/api/auth/login` | `{username,password}` 校验 `app_user` 表 → 写入会话 Cookie；失败 `401` |
+| POST | `/api/auth/logout` | 清除会话 |
+| GET | `/api/auth/me` | 当前登录状态（`authenticated` / `username` / `display_name` / `auth_enabled`） |
 | GET | `/api/products` | `issuer`、`risk_level`、`investment_type`、`term_type`、`status`、`keyword`、`sort`、`page`、`page_size`（≤100） |
 | GET | `/api/products/{product_reg_code}` | 产品 + 全部份额 + 最近详情快照 + 来源与时间 |
 | POST | `/api/crawl/tasks` | `issuer`（SWEEP 可空）、`task_type`、`filters{risk_level,investment_type,max_pages,max_products,max_issuers}` → `202 {task_id,status}`；已有进行中任务 → `409` |
 | GET | `/api/crawl/tasks` | 任务列表（分页） |
 | GET | `/api/crawl/tasks/{id}` | 任务状态与统计 |
 | GET | `/api/meta/filters` | 发行机构/风险等级/投资性质/期限类型/状态去重值 + 排序项 + 合规提示文案 |
-| GET | `/api/health` | 服务与数据库健康检查 |
+| GET | `/api/health` | 服务与数据库健康检查（免登录） |
+
+> 开启 `AUTH_ENABLED=true` 后，除 `/api/auth/*` 与 `/api/health` 外全部接口（含 `/docs`、`/openapi.json`）都需要登录会话，未登录返回 `401 {code:"UNAUTHORIZED"}`。
+> `status` 筛选按**当前时间与起止日期**推算：`待售`（起始日期在今天之后）、`存续`（已起始且未结束/无结束日期）、`已结束`（结束日期早于今天）；库里的 `status` 列只是抓取时刻的瞬时值，不参与筛选。
 
 `sort` 取值：`benchmark_mid_desc`（默认）、`benchmark_mid_asc`、`start_date_desc/asc`、`end_date_desc/asc`、`last_fetched_at_desc/asc`。
 
@@ -232,20 +296,22 @@ cd backend
 
 ## 10. 验收步骤
 
-1. **抓取入库**：`/crawl` 填 `浙银理财有限责任公司`、`FULL`、风险 `R2`、页数上限 1、产品数上限 5 → 任务变为 `SUCCESS/PARTIAL`，`product` 有数据。
+1. **未登录拦截**：未登录访问 `/products` 自动跳 `/login`；直接请求 `/api/products` 返回 `401 UNAUTHORIZED`；`/api/health` 仍返回 `200`。
+2. **注册并登录**：登录页切到「注册」创建账号（用户名 3-32 位、密码 ≥6 位）→ 回到「登录」用该账号登录 → 进入产品列表，右上角显示展示名与「退出登录」。
+3. **抓取入库**：`/crawl` 填 `浙银理财有限责任公司`、`FULL`、风险 `R2`、页数上限 1、产品数上限 5 → 任务变为 `SUCCESS/PARTIAL`，`product` 有数据。
    `SELECT COUNT(*) FROM product WHERE issuer='浙银理财有限责任公司';`
-2. **详情多份额**：进入任一产品详情 → 展示基本信息、份额表（份额代码/原文/下限/上限/中值/测算依据）、来源 URL、最后抓取时间。
+4. **详情多份额**：进入任一产品详情 → 展示基本信息、份额表（份额代码/原文/中值/测算依据）、来源 URL、最后抓取时间。
    `SELECT share_code, benchmark_low, benchmark_high, benchmark_mid FROM product_share WHERE product_reg_code='<编码>';`
-3. **排序与提示**：`/products` 选“业绩比较基准中值 从高到低（非实际收益）”→ 中值降序、`未披露` 集中在最后；排序处有“非实际收益”说明，页脚有数据来源与免责声明。
-4. **缺失不编造**：`product_code`、`benchmark_mid` 等未披露字段在库中为 `NULL`，页面显示灰色“未披露”。
-5. **任务可追踪**：`GET /api/crawl/tasks/{id}` 含 `started_at`、`finished_at`、`success_count`、`fail_count`、`error_msg`。
-6. **合规自检**：全局搜索无 `sign/encrypt/decrypt/captcha/verify` 相关破解逻辑；命中站点限制时任务 `FAILED` 且提示“未尝试绕过”。
+5. **排序与提示**：`/products` 选“业绩比较基准中值 从高到低（非实际收益）”→ 中值降序、`未披露` 集中在最后；排序处有“非实际收益”说明，页脚有数据来源与免责声明。
+6. **缺失不编造**：`product_code`、`benchmark_mid` 等未披露字段在库中为 `NULL`，页面显示灰色“未披露”。
+7. **任务可追踪**：`GET /api/crawl/tasks/{id}` 含 `started_at`、`finished_at`、`success_count`、`fail_count`、`error_msg`。
+8. **合规自检**：全局搜索无 `sign/encrypt/decrypt/captcha/verify` 相关破解逻辑；命中站点限制时任务 `FAILED` 且提示“未尝试绕过”。
 
 ## 11. 测试用例
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m tests.test_parser     # 7 个用例
+.\.venv\Scripts\python.exe -m tests.test_parser     # 8 个用例
 ```
 
 | 编号 | 场景 | 预期 |
@@ -267,6 +333,9 @@ cd backend
 
 | 现象 | 原因与处理 |
 | --- | --- |
+| 打开站点只看到登录页 | 未登录或会话过期（默认 12 小时，`AUTH_SESSION_MAX_AGE_HOURS`）；注册/登录后即可访问 |
+| 忘记密码 / 需要新建账号 | `cd backend` 后 `.\.venv\Scripts\python.exe scripts\manage_user.py reset-password <用户名> <新密码>`；新建用 `add`，停用用 `disable` |
+| 登录页没有「注册」页签 | `AUTH_ALLOW_REGISTER=false`，改回 `true` 重启，或直接用 `manage_user.py add` 建号 |
 | 列表页解析到 0 行 | 该机构名称不是平台披露主体（如“招商银行股份有限公司”）；或站点频率限制返回空结果页 → 间隔一段时间、降低速率、缩小批量再试 |
 | 出现「请完成安全验证」点选/滑块 | 属人机验证。程序识别到即停止任务，`error_msg` 标明命中的提示词，并把现场截图存到 `data/snapshots/blocked/`。**不做自动通过**；请隔更久再跑、进一步缩小批量，或改为人工访问 |
 | 详情页基准为空 | 该产品未进过详情、或页面本身“暂无数据”、或是公式类基准（见 §6.4） |

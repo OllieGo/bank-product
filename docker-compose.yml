@@ -1,0 +1,81 @@
+name: bank-product
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: bank-product-mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me}
+      MYSQL_DATABASE: bank_wealth
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-change_me}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: bank-product-backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      # 数据库（容器内按服务名访问 mysql）
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me}
+      DB_NAME: bank_wealth
+      # 抓取合规参数（速率会被服务端夹在 0.5~2.0）
+      CRAWL_RATE_PER_SEC: ${CRAWL_RATE_PER_SEC:-0.5}
+      CRAWL_MAX_RETRY: ${CRAWL_MAX_RETRY:-2}
+      CRAWL_PAGE_DELAY_MS: ${CRAWL_PAGE_DELAY_MS:-3000}
+      CRAWL_HEADLESS: "true"
+      CRAWL_BROWSER_CHANNEL: ""
+      CRAWL_MAX_PAGES: ${CRAWL_MAX_PAGES:-5}
+      CRAWL_ISSUER_COOLDOWN_SEC: ${CRAWL_ISSUER_COOLDOWN_SEC:-60}
+      CRAWL_ISSUER_INTERVAL_HOURS: ${CRAWL_ISSUER_INTERVAL_HOURS:-2}
+      CRAWL_INCREMENTAL_HOURS: ${CRAWL_INCREMENTAL_HOURS:-24}
+      SNAPSHOT_DIR: data/snapshots
+      SAVE_HTML: "false"
+      # 日志
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FILE: logs/backend.log
+      # 站点与登录（同域部署时 CORS 只需放行自身地址）
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      AUTH_ALLOW_REGISTER: ${AUTH_ALLOW_REGISTER:-true}
+      # 仅在 app_user 表为空时用于兜底创建首个管理员；日常用登录页注册
+      AUTH_USERNAME: ${AUTH_USERNAME:-admin}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-change_me}
+      AUTH_SESSION_SECRET: ${AUTH_SESSION_SECRET:-}
+      AUTH_SESSION_MAX_AGE_HOURS: ${AUTH_SESSION_MAX_AGE_HOURS:-12}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      # 定时轮询（低频单机构）
+      ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-true}
+      SCHEDULER_INTERVAL_HOURS: ${SCHEDULER_INTERVAL_HOURS:-12}
+      SCHEDULER_ISSUERS_PER_TICK: ${SCHEDULER_ISSUERS_PER_TICK:-1}
+      SCHEDULER_MAX_PRODUCTS: ${SCHEDULER_MAX_PRODUCTS:-8}
+      SCHEDULER_HOURS: ${SCHEDULER_HOURS:-2,14}
+      # 启动时写入默认发行机构种子（空库首次启动必需）
+      SEED_ISSUERS: ${SEED_ISSUERS:-true}
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/logs:/app/logs
+    ports:
+      # 默认只监听本机；内网访问改成 0.0.0.0 或具体内网 IP
+      - "${BIND_HOST:-127.0.0.1}:8000:8000"
+    restart: unless-stopped
+
+volumes:
+  mysql-data:

@@ -3,8 +3,10 @@ from app.models.crawl_task import CrawlTask, TaskStatus, TaskType
 from app.models.issuer import Issuer
 from app.models.product import Product
 from app.models.product_share import ProductShare
+from app.models.user import AppUser
 
 __all__ = [
+    "AppUser",
     "CrawlSnapshot",
     "CrawlTask",
     "Issuer",
