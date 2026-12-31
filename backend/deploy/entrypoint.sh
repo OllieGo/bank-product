@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 容器启动：等库 → 迁移 → 空库种子 → 起服务
+# 容器启动：等库 → 建表 + 机构种子 → 起服务
 set -euo pipefail
 
 cd /app
@@ -29,11 +29,8 @@ for attempt in range(60):
         time.sleep(2)
 PY
 
-echo "[entrypoint] 执行数据库迁移..."
-alembic upgrade head
-
 if [ "${SEED_ISSUERS:-true}" = "true" ]; then
-  echo "[entrypoint] 写入发行机构种子..."
+  echo "[entrypoint] 检查建表并写入发行机构种子..."
   python scripts/seed_issuers.py
 fi
 

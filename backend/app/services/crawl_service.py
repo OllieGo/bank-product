@@ -62,7 +62,11 @@ class CrawlWorker:
 _create_lock = asyncio.Lock()
 
 
-async def create_task(session: AsyncSession, payload: CrawlTaskCreate) -> CrawlTask:
+async def create_task(
+    session: AsyncSession,
+    payload: CrawlTaskCreate,
+    scheduled_job_id: int | None = None,
+) -> CrawlTask:
     issuer = (payload.issuer or "").strip() or None
     if payload.task_type != TaskType.SWEEP and not issuer:
         raise ValidationError("非 SWEEP 任务必须填写发行机构全称")
@@ -82,6 +86,7 @@ async def create_task(session: AsyncSession, payload: CrawlTaskCreate) -> CrawlT
         task = CrawlTask(
             task_type=payload.task_type,
             issuer=issuer,
+            scheduled_job_id=scheduled_job_id,
             params_json=payload.filters.model_dump(exclude_none=True) if payload.filters else None,
             status=TaskStatus.PENDING,
         )
@@ -98,14 +103,27 @@ async def get_task(session: AsyncSession, task_id: int) -> CrawlTask:
     return task
 
 
-async def list_tasks(session: AsyncSession, page: int, page_size: int) -> dict[str, Any]:
+async def list_tasks(
+    session: AsyncSession, page: int, page_size: int, scheduled_job_id: int | None = None
+) -> dict[str, Any]:
     from sqlalchemy import func
 
-    total = await session.scalar(select(func.count()).select_from(CrawlTask)) or 0
+    conditions = []
+    if scheduled_job_id is not None:
+        conditions.append(CrawlTask.scheduled_job_id == scheduled_job_id)
+
+    total = (
+        await session.scalar(
+            select(func.count()).select_from(CrawlTask).where(*conditions) if conditions
+            else select(func.count()).select_from(CrawlTask)
+        )
+        or 0
+    )
     rows = (
         (
             await session.execute(
                 select(CrawlTask)
+                .where(*conditions)
                 .order_by(CrawlTask.id.desc())
                 .offset((page - 1) * page_size)
                 .limit(page_size)
@@ -130,6 +148,7 @@ def serialize_task(task: CrawlTask) -> dict[str, Any]:
         "id": task.id,
         "task_type": task.task_type,
         "issuer": task.issuer,
+        "scheduled_job_id": task.scheduled_job_id,
         "params_json": task.params_json,
         "status": task.status,
         "started_at": fmt(task.started_at),

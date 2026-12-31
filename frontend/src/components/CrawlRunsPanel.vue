@@ -1,71 +1,67 @@
 <template>
-  <div class="page">
-    <div class="page-head">
-      <div class="page-head-main">
-        <h1 class="page-title">爬虫任务</h1>
-        <span class="cell-tip">任务串行执行；单请求限速 0.5 请求/秒，命中访问限制立即停止</span>
+  <section class="panel">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span class="toolbar-title">记录列表</span>
+        <span class="cell-tip">共 {{ total }} 条 · 含手动触发与定时任务</span>
       </div>
-      <el-button type="primary" @click="drawerVisible = true">新建任务</el-button>
+      <div class="toolbar-right">
+        <span class="cell-tip">任务进行中时每 10 秒自动刷新</span>
+        <el-button type="primary" @click="drawerVisible = true">手动触发</el-button>
+      </div>
     </div>
 
-    <section class="panel">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <span class="toolbar-title">任务列表</span>
-          <span class="cell-tip">共 {{ total }} 条</span>
-        </div>
-        <div class="toolbar-right">
-          <span class="cell-tip">存在进行中任务时每 3 秒自动刷新</span>
-          <el-button @click="loadTasks">刷新</el-button>
-        </div>
-      </div>
+    <el-table :data="tasks" v-loading="loading" stripe empty-text="暂无任务">
+      <el-table-column prop="id" label="ID" width="70" />
+      <el-table-column prop="task_type" label="类型" width="130" />
+      <el-table-column label="来源" width="110">
+        <template #default="{ row }">
+          <span v-if="row.scheduled_job_id" class="origin-tag">定时 #{{ row.scheduled_job_id }}</span>
+          <span v-else class="origin-tag is-manual">手动</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="发行机构" min-width="200">
+        <template #default="{ row }"><DataCell :value="row.issuer" /></template>
+      </el-table-column>
+      <el-table-column label="状态" width="110" align="center">
+        <template #default="{ row }">
+          <el-tag :type="statusType(row.status)" size="small">{{ row.status }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="开始时间" width="170">
+        <template #default="{ row }"><DataCell :value="row.started_at" /></template>
+      </el-table-column>
+      <el-table-column label="结束时间" width="170">
+        <template #default="{ row }"><DataCell :value="row.finished_at" /></template>
+      </el-table-column>
+      <el-table-column prop="total_count" label="总数" width="80" align="right" />
+      <el-table-column prop="success_count" label="成功" width="80" align="right" />
+      <el-table-column prop="fail_count" label="失败" width="80" align="right" />
+      <el-table-column label="错误信息" min-width="240">
+        <template #default="{ row }">
+          <el-tooltip v-if="row.error_msg" placement="top" :show-after="120">
+            <template #content>
+              <div class="error-text error-tooltip">{{ row.error_msg }}</div>
+            </template>
+            <span class="error-preview">{{ errorPreview(row.error_msg) }}</span>
+          </el-tooltip>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+    </el-table>
 
-      <el-table :data="tasks" v-loading="loading" stripe empty-text="暂无任务">
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="task_type" label="类型" width="130" />
-        <el-table-column label="发行机构" min-width="200">
-          <template #default="{ row }"><DataCell :value="row.issuer" /></template>
-        </el-table-column>
-        <el-table-column label="状态" width="110" align="center">
-          <template #default="{ row }">
-            <el-tag :type="statusType(row.status)" size="small">{{ row.status }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="开始时间" width="170">
-          <template #default="{ row }"><DataCell :value="row.started_at" /></template>
-        </el-table-column>
-        <el-table-column label="结束时间" width="170">
-          <template #default="{ row }"><DataCell :value="row.finished_at" /></template>
-        </el-table-column>
-        <el-table-column prop="total_count" label="总数" width="80" align="right" />
-        <el-table-column prop="success_count" label="成功" width="80" align="right" />
-        <el-table-column prop="fail_count" label="失败" width="80" align="right" />
-        <el-table-column label="错误信息" min-width="260">
-          <template #default="{ row }">
-            <el-tooltip v-if="row.error_msg" placement="top" :show-after="120">
-              <template #content>
-                <div class="error-text error-tooltip">{{ row.error_msg }}</div>
-              </template>
-              <span class="error-preview">{{ errorPreview(row.error_msg) }}</span>
-            </el-tooltip>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
-      </el-table>
+    <div class="pager">
+      <el-pagination
+        background
+        layout="total, prev, pager, next"
+        :total="total"
+        :page-size="pagination.page_size"
+        v-model:current-page="pagination.page"
+        @current-change="loadTasks"
+      />
+    </div>
 
-      <div class="pager">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="total"
-          :page-size="pagination.page_size"
-          v-model:current-page="pagination.page"
-          @current-change="loadTasks"
-        />
-      </div>
-    </section>
-
-    <el-drawer v-model="drawerVisible" title="新建抓取任务" size="480px" :close-on-click-modal="false">
+    <el-drawer v-model="drawerVisible" title="手动触发抓取" size="480px" :close-on-click-modal="false">
       <el-form :model="form" label-position="top" class="drawer-form" @submit.prevent>
         <el-form-item label="发行机构">
           <el-select
@@ -75,12 +71,7 @@
             default-first-option
             :placeholder="form.task_type === 'SWEEP' ? 'SWEEP 模式无需填写' : '如：浙银理财有限责任公司'"
           >
-            <el-option
-              v-for="item in options.issuers"
-              :key="item.value"
-              :label="item.value"
-              :value="item.value"
-            />
+            <el-option v-for="item in options.issuers" :key="item.value" :label="item.value" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="任务类型">
@@ -93,47 +84,22 @@
         </el-form-item>
         <el-form-item label="风险等级">
           <el-select v-model="form.risk_level" clearable placeholder="不限">
-            <el-option
-              v-for="item in options.risk_levels"
-              :key="item.value"
-              :label="item.value"
-              :value="item.value"
-            />
+            <el-option v-for="item in options.risk_levels" :key="item.value" :label="item.value" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="投资性质">
           <el-select v-model="form.investment_type" clearable placeholder="不限">
-            <el-option
-              v-for="item in options.investment_types"
-              :key="item.value"
-              :label="item.value"
-              :value="item.value"
-            />
+            <el-option v-for="item in options.investment_types" :key="item.value" :label="item.value" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="页数上限">
-          <el-input-number
-            v-model="form.max_pages"
-            :min="1"
-            :max="200"
-            controls-position="right"
-          />
+          <el-input-number v-model="form.max_pages" :min="1" :max="200" controls-position="right" />
         </el-form-item>
         <el-form-item label="产品数上限">
-          <el-input-number
-            v-model="form.max_products"
-            :min="1"
-            :max="2000"
-            controls-position="right"
-          />
+          <el-input-number v-model="form.max_products" :min="1" :max="2000" controls-position="right" />
         </el-form-item>
         <el-form-item label="机构数上限" v-if="form.task_type === 'SWEEP'">
-          <el-input-number
-            v-model="form.max_issuers"
-            :min="1"
-            :max="200"
-            controls-position="right"
-          />
+          <el-input-number v-model="form.max_issuers" :min="1" :max="200" controls-position="right" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -141,17 +107,14 @@
         <el-button type="primary" :loading="submitting" @click="submit">触发抓取</el-button>
       </template>
     </el-drawer>
-
-    <DisclaimerBar :notices="notices" />
-  </div>
+  </section>
 </template>
 
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import DataCell from '../components/DataCell.vue'
-import DisclaimerBar from '../components/DisclaimerBar.vue'
+import DataCell from './DataCell.vue'
 import { createCrawlTask, fetchCrawlTasks } from '../api/crawl'
 import { fetchFilters } from '../api/meta'
 
@@ -160,7 +123,6 @@ const submitting = ref(false)
 const drawerVisible = ref(false)
 const tasks = ref([])
 const total = ref(0)
-const notices = ref({})
 const options = reactive({ issuers: [], risk_levels: [], investment_types: [] })
 const pagination = reactive({ page: 1, page_size: 20 })
 
@@ -196,7 +158,7 @@ function errorPreview(message) {
 function syncPolling() {
   const running = tasks.value.some((item) => ['PENDING', 'RUNNING'].includes(item.status))
   if (running && timer === null) {
-    timer = window.setInterval(loadTasks, 3000)
+    timer = window.setInterval(loadTasks, 10000)
   } else if (!running && timer !== null) {
     window.clearInterval(timer)
     timer = null
@@ -224,7 +186,6 @@ async function loadOptions() {
     options.issuers = data.issuers || []
     options.risk_levels = data.risk_levels || []
     options.investment_types = data.investment_types || []
-    notices.value = data.notices || {}
   } catch (error) {
     // 错误已由拦截器提示
   }
@@ -273,3 +234,14 @@ onBeforeUnmount(() => {
   }
 })
 </script>
+
+<style scoped>
+.origin-tag {
+  font-size: var(--font-xs);
+  color: var(--text-2);
+}
+
+.origin-tag.is-manual {
+  color: var(--text-3);
+}
+</style>

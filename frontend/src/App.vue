@@ -16,7 +16,7 @@
           产品列表
         </router-link>
         <router-link to="/crawl" class="nav-tab" :class="{ 'is-active': activeMenu === '/crawl' }">
-          爬虫任务
+          定时任务
         </router-link>
       </nav>
       <div class="nav-user" v-if="auth.auth_enabled">
@@ -40,7 +40,10 @@ import { auth, resetAuth } from './auth'
 
 const route = useRoute()
 const router = useRouter()
-const activeMenu = computed(() => (route.path.startsWith('/crawl') ? '/crawl' : '/products'))
+const activeMenu = computed(() => {
+  if (route.path.startsWith('/crawl')) return '/crawl'
+  return '/products'
+})
 const isLoginPage = computed(() => route.name === 'login')
 
 async function handleLogout() {

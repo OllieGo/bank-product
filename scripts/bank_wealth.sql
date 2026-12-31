@@ -18,13 +18,21 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ----------------------------
--- Table structure for alembic_version
+-- Table structure for app_user
 -- ----------------------------
-DROP TABLE IF EXISTS `alembic_version`;
-CREATE TABLE `alembic_version`  (
-  `version_num` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  PRIMARY KEY (`version_num`) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = Dynamic;
+DROP TABLE IF EXISTS `app_user`;
+CREATE TABLE `app_user`  (
+  `id` bigint(0) NOT NULL AUTO_INCREMENT,
+  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '登录名',
+  `password_hash` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'scrypt 哈希',
+  `display_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '展示名',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1 COMMENT '停用后不可登录',
+  `last_login_at` datetime(0) DEFAULT NULL,
+  `created_at` datetime(0) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime(0) NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP(0),
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_app_user_username`(`username`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '登录用户' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for crawl_snapshot
@@ -59,8 +67,31 @@ CREATE TABLE `crawl_task`  (
   `fail_count` int(0) DEFAULT 0,
   `error_msg` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
   `created_at` datetime(0) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`) USING BTREE
+  `scheduled_job_id` bigint(0) DEFAULT NULL COMMENT '来源定时任务 id；手动触发为空',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `ix_crawl_task_scheduled_job_id`(`scheduled_job_id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 2 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '爬虫任务' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Table structure for scheduled_job
+-- ----------------------------
+DROP TABLE IF EXISTS `scheduled_job`;
+CREATE TABLE `scheduled_job`  (
+  `id` bigint(0) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '任务名称',
+  `task_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '抓取类型',
+  `issuer` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '发行机构；SWEEP 为空',
+  `filters_json` json COMMENT '抓取过滤条件',
+  `cron_hours` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT '每天触发的整点，如 2,14',
+  `interval_hours` int(0) NOT NULL DEFAULT 12,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '停用后不调度',
+  `last_task_id` bigint(0) DEFAULT NULL COMMENT '最近一次执行产生的任务 id',
+  `last_run_at` datetime(0) DEFAULT NULL COMMENT '最近一次触发时间',
+  `created_at` datetime(0) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime(0) NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP(0),
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_scheduled_job_name`(`name`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '定时任务' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for issuer

@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { loadAuth } from '../auth'
 import ProductList from '../views/ProductList.vue'
 import ProductDetail from '../views/ProductDetail.vue'
-import CrawlTasks from '../views/CrawlTasks.vue'
+import ScheduledJobs from '../views/ScheduledJobs.vue'
 import Login from '../views/Login.vue'
 
 const routes = [
@@ -11,7 +11,7 @@ const routes = [
   { path: '/login', name: 'login', component: Login },
   { path: '/products', name: 'products', component: ProductList },
   { path: '/products/:code', name: 'product-detail', component: ProductDetail, props: true },
-  { path: '/crawl', name: 'crawl', component: CrawlTasks },
+  { path: '/crawl', name: 'crawl', component: ScheduledJobs },
 ]
 
 const router = createRouter({

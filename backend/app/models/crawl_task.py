@@ -33,6 +33,9 @@ class CrawlTask(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     task_type: Mapped[str] = mapped_column(String(32), nullable=False)
     issuer: Mapped[str | None] = mapped_column(String(255))
+    scheduled_job_id: Mapped[int | None] = mapped_column(
+        BigInteger, index=True, comment="来源定时任务 id；手动触发为空"
+    )
     params_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=TaskStatus.PENDING)
     started_at: Mapped[datetime | None] = mapped_column(DateTime)

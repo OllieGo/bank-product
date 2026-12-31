@@ -399,10 +399,6 @@ body {
 }
 
 /* ---------- 通用小组件 ---------- */
-.undisclosed {
-  color: var(--text-4);
-}
-
 .cell-tip {
   font-size: var(--font-xs);
   color: var(--text-3);

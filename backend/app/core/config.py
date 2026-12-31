@@ -78,7 +78,7 @@ class Settings(BaseSettings):
 
     @property
     def sync_database_url(self) -> str:
-        """Alembic 等同步场景使用。"""
+        """脚本等同步场景使用。"""
         return (
             f"mysql+pymysql://{self.db_user}:{quote_plus(self.db_password)}"
             f"@{self.db_host}:{self.db_port}/{self.db_name}?charset=utf8mb4"

@@ -212,7 +212,8 @@ const filters = reactive({
   risk_level: '',
   investment_type: '',
   term_type: '',
-  status: '',
+  // 默认只看待售产品；清空该筛选项即查看全部
+  status: '待售',
   keyword: '',
   sort: 'benchmark_mid_desc',
 })
@@ -288,7 +289,7 @@ function handleReset() {
     risk_level: '',
     investment_type: '',
     term_type: '',
-    status: '',
+    status: '待售',
     keyword: '',
     sort: 'benchmark_mid_desc',
   })

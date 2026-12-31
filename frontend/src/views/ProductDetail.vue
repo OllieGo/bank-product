@@ -9,7 +9,7 @@
       </div>
       <div class="page-head-meta" v-if="detail">
         <span>登记编码：{{ detail.product.product_reg_code }}</span>
-        <span>最后抓取时间：{{ detail.product.last_fetched_at || '未披露' }}</span>
+        <span v-if="detail.product.last_fetched_at">最后抓取时间：{{ detail.product.last_fetched_at }}</span>
       </div>
     </div>
 
@@ -69,7 +69,7 @@
             </div>
             <span class="cell-tip">{{ notices.sort }}</span>
           </div>
-          <el-table :data="detail.shares" stripe empty-text="该产品未披露份额级业绩比较基准">
+          <el-table :data="detail.shares" stripe empty-text="暂无份额数据">
             <el-table-column prop="share_code" label="份额代码" width="140" />
             <el-table-column label="业绩比较基准" min-width="260">
               <template #default="{ row }"><DataCell :value="row.benchmark_text" /></template>
@@ -171,7 +171,7 @@ const benchmarkRange = computed(() => {
 })
 
 function pretty(value) {
-  if (value === null || value === undefined) return '未披露'
+  if (value === null || value === undefined) return ''
   try {
     return JSON.stringify(value, null, 2)
   } catch (error) {
